@@ -1,0 +1,64 @@
+name: Build HTML or Python to EXE
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Source type (html or python)'
+        required: true
+        default: 'html'
+      app_name:
+        description: 'App Name'
+        required: true
+        default: 'MyDesktopApp'
+      code_b64:
+        description: 'Base64 encoded source code'
+        required: true
+
+jobs:
+  build-exe:
+    runs-on: windows-latest
+    steps:
+      - name: Setup Python (for Python mode or wrapper)
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install PyInstaller & PyWebView
+        run: |
+          pip install pyinstaller pywebview
+
+      - name: Prepare Source
+        shell: bash
+        run: |
+          mkdir -p src
+          if [ "${{ inputs.mode }}" = "python" ]; then
+            echo "${{ inputs.code_b64 }}" | base64 -d > src/app.py
+          else
+            echo "${{ inputs.code_b64 }}" | base64 -d > src/index.html
+            cat << 'EOF' > src/app.py
+          import os, sys, webview
+          base = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))
+          html_path = os.path.join(base, 'index.html')
+          with open(html_path, 'r', encoding='utf-8') as f:
+              html_content = f.read()
+          webview.create_window('${{ inputs.app_name }}', html=html_content, width=1024, height=700)
+          webview.start()
+          EOF
+          fi
+
+      - name: Build Windows EXE
+        shell: bash
+        run: |
+          cd src
+          if [ "${{ inputs.mode }}" = "python" ]; then
+            pyinstaller --onefile --noconsole --name "${{ inputs.app_name }}" app.py
+          else
+            pyinstaller --onefile --noconsole --add-data "index.html;." --name "${{ inputs.app_name }}" app.py
+          fi
+
+      - name: Upload EXE Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.app_name }}-exe
+          path: src/dist/*.exe
