@@ -4,16 +4,17 @@ on:
   workflow_dispatch:
     inputs:
       app_name:
-        description: 'App Name'
+        description: App Name
         required: true
-        default: 'MyWebApp'
+        default: MyWebApp
       package_id:
-        description: 'Package ID'
+        description: Package ID
         required: true
-        default: 'com.textileedu.myapp'
+        default: com.textileedu.myapp
       source_path:
-        description: 'Path in repo (e.g. builds/MyApp/index.html)'
+        description: Path in repo
         required: true
+        default: builds/MyTextileApp/index.html
 
 jobs:
   build-apk:
@@ -22,37 +23,39 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Setup Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: 'npm'
 
-      - name: Setup Java 21
-        uses: actions/setup-java@v5
-        with:
-          distribution: 'temurin'
-          java-version: '21'
-
-      - name: Prepare Web Project
+      - name: Check source file
         run: |
+          ls -la "${{ inputs.source_path }}"
           mkdir -p web-app/www
           cp "${{ inputs.source_path }}" web-app/www/index.html
-          cd web-app
+
+      - name: Install Capacitor & init Android
+        working-directory: web-app
+        run: |
           npm init -y
-          npm install @capacitor/core@latest @capacitor/cli@latest @capacitor/android@latest
-          cat <<EOF > capacitor.config.json
-          {
-            "appId": "${{ inputs.package_id }}",
-            "appName": "${{ inputs.app_name }}",
-            "webDir": "www"
-          }
-          EOF
+          npm install --no-audit --no-fund @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          node -e "const fs=require('fs'); fs.writeFileSync('capacitor.config.json', JSON.stringify({appId: process.env.PKG_ID, appName: process.env.APP_NAME, webDir: 'www'}, null, 2));"
           npx cap add android
           npx cap sync android
+        env:
+          PKG_ID: ${{ inputs.package_id }}
+          APP_NAME: ${{ inputs.app_name }}
 
       - name: Build Debug APK
+        working-directory: web-app/android
         run: |
-          cd web-app/android
           chmod +x gradlew
           ./gradlew assembleDebug
 
