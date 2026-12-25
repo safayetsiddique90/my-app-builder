@@ -1,0 +1,56 @@
+name: Build Python to APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_name:
+        description: 'App Name'
+        required: true
+        default: 'MyPyApp'
+      package_id:
+        description: 'Package ID'
+        required: true
+        default: 'com.example.pyapp'
+      code_b64:
+        description: 'Base64 encoded main.py'
+        required: true
+
+jobs:
+  build-python-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Prepare Python Code
+        run: |
+          mkdir -p py-app
+          echo "${{ inputs.code_b64 }}" | base64 -d > py-app/main.py
+          cd py-app
+          cat <<EOF > buildozer.spec
+          [app]
+          title = ${{ inputs.app_name }}
+          package.name = myapp
+          package.domain = org.example
+          source.dir = .
+          source.include_exts = py,png,jpg,kv,atlas
+          version = 1.0
+          requirements = python3,kivy
+          orientation = portrait
+          fullscreen = 0
+          android.api = 33
+          android.minapi = 21
+          [buildozer]
+          log_level = 2
+          warn_on_root = 1
+          EOF
+
+      - name: Build with Buildozer
+        uses: ArtemSBulgakov/buildozer-action@v1
+        with:
+          workdir: py-app
+          buildozer_version: stable
+          command: buildozer android debug
+
+      - name: Upload Python APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.app_name }}-python-apk
+          path: py-app/bin/*.apk
