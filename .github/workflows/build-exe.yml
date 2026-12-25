@@ -53,10 +53,15 @@ jobs:
         shell: bash
         run: |
           cd src
+          ICON_ARG=""
+          if [ -f "../${{ inputs.icon_path }}" ]; then
+            cp "../${{ inputs.icon_path }}" app_icon.png
+            ICON_ARG="--icon app_icon.png"
+          fi
           if [ "${{ inputs.mode }}" = "python" ]; then
-            pyinstaller --onefile --noconsole --name "${{ inputs.app_name }}" app.py
+            pyinstaller --onefile --noconsole $ICON_ARG --name "${{ inputs.app_name }}" app.py
           else
-            pyinstaller --onefile --noconsole --add-data "index.html;." --name "${{ inputs.app_name }}" app.py
+            pyinstaller --onefile --noconsole $ICON_ARG --add-data "index.html;." --name "${{ inputs.app_name }}" app.py
           fi
 
       - name: Upload EXE Artifact
