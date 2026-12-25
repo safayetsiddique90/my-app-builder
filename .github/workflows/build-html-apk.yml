@@ -37,7 +37,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-         
 
       - name: Check source file
         run: |
@@ -59,13 +58,11 @@ jobs:
 
       - name: Apply Custom Android Icon
         run: |
-          export ICON_PATH="${{ inputs.icon_path }}"
+          ICON_PATH="${{ inputs.icon_path }}"
           if [ -n "$ICON_PATH" ] && [ -f "$ICON_PATH" ]; then
             python3 -m pip install --break-system-packages --quiet pillow
             python3 -c "import os,sys,glob; from PIL import Image; p=sys.argv[1]; im=Image.open(p).convert('RGBA'); sizes={'mipmap-mdpi':48,'mipmap-hdpi':72,'mipmap-xhdpi':96,'mipmap-xxhdpi':144,'mipmap-xxxhdpi':192}; [im.resize((s,s),Image.Resampling.LANCZOS).save(os.path.join(b,n)) for k,s in sizes.items() for b in glob.glob(f'web-app/android/app/src/main/{k}') for n in ('ic_launcher.png','ic_launcher_round.png','ic_launcher_foreground.png')]" "$ICON_PATH"
           fi
-          env:
-          ICON_PATH: ${{ inputs.icon_path }}
 
       - name: Build Debug APK
         working-directory: web-app/android
