@@ -8,18 +8,18 @@ on:
         required: true
         default: 'MyWebApp'
       package_id:
-        description: 'Package ID (e.g. com.textileedu.app)'
+        description: 'Package ID'
         required: true
-        default: 'com.example.webapp'
-      html_b64:
-        description: 'Base64 encoded index.html'
+        default: 'com.textileedu.myapp'
+      source_path:
+        description: 'Path in repo (e.g. builds/MyApp/index.html)'
         required: true
 
 jobs:
   build-apk:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repo
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Setup Node.js
@@ -33,10 +33,10 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Prepare Web Project & Decode HTML
+      - name: Prepare Web Project
         run: |
           mkdir -p web-app/www
-          echo "${{ inputs.html_b64 }}" | base64 -d > web-app/www/index.html
+          cp "${{ inputs.source_path }}" web-app/www/index.html
           cd web-app
           npm init -y
           npm install @capacitor/core @capacitor/cli @capacitor/android
