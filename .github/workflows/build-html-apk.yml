@@ -58,29 +58,14 @@ jobs:
           APP_NAME: ${{ inputs.app_name }}
 
       - name: Apply Custom Android Icon
-        run: |
-          if [ -f "${{ inputs.icon_path }}" ]; then
-            python3 - <<'PY'
-          from PIL import Image
-          import os, glob
-          src = os.environ["ICON_PATH"]
-          img = Image.open(src).convert("RGBA")
-          sizes = {
-              "mipmap-mdpi": 48,
-              "mipmap-hdpi": 72,
-              "mipmap-xhdpi": 96,
-              "mipmap-xxhdpi": 144,
-              "mipmap-xxxhdpi": 192,
-          }
-          for folder, sz in sizes.items():
-              for base in glob.glob(f"web-app/android/app/src/main/{folder}"):
-                  out = img.resize((sz, sz), Image.Resampling.LANCZOS)
-                  out.save(os.path.join(base, "ic_launcher.png"))
-                  out.save(os.path.join(base, "ic_launcher_round.png"))
-                  out.save(os.path.join(base, "ic_launcher_foreground.png"))
-          PY
-          fi
         env:
+          ICON_PATH: ${{ inputs.icon_path }}
+        run: |
+          if [ -n "$ICON_PATH" ] && [ -f "$ICON_PATH" ]; then
+            python3 -m pip install --break-system-packages --quiet pillow
+            python3 -c "import os,glob; from PIL import Image; im=Image.open(os.environ['ICON_PATH']).convert('RGBA'); sizes={'mipmap-mdpi':48,'mipmap-hdpi':72,'mipmap-xhdpi':96,'mipmap-xxhdpi':144,'mipmap-xxxhdpi':192}; [im.resize((s,s),Image.Resampling.LANCZOS).save(os.path.join(b,n)) for k,s in sizes.items() for b in glob.glob(f'web-app/android/app/src/main/{k}') for n in ('ic_launcher.png','ic_launcher_round.png','ic_launcher_foreground.png')]"
+          fi
+          env:
           ICON_PATH: ${{ inputs.icon_path }}
 
       - name: Build Debug APK
