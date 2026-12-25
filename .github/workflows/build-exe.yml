@@ -31,8 +31,8 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install PyInstaller & PyWebView
-        run: pip install pyinstaller pywebview
+      - name: Install PyInstaller, PyWebView & Pillow
+        run: pip install pyinstaller pywebview pillow
 
       - name: Prepare Source
         shell: bash
@@ -56,17 +56,23 @@ jobs:
       - name: Build Windows EXE
         shell: bash
         run: |
-          cd src
-          ICON_ARG=""
-          if [ -f "../${{ inputs.icon_path }}" ]; then
-            cp "../${{ inputs.icon_path }}" app_icon.png
-            ICON_ARG="--icon app_icon.png"
-          fi
-          if [ "${{ inputs.mode }}" = "python" ]; then
-            pyinstaller --onefile --noconsole $ICON_ARG --name "${{ inputs.app_name }}" app.py
-          else
-            pyinstaller --onefile --noconsole $ICON_ARG --add-data "index.html;." --name "${{ inputs.app_name }}" app.py
-          fi
+         cd src
+         ICON_ARG=""
+         if [ -n "${{ inputs.icon_path }}" ] && [ -f "../${{ inputs.icon_path }}" ]; then
+         python - <<'PY'
+         from PIL import Image
+         img = Image.open("../${{ inputs.icon_path }}").convert("RGBA")
+         img.save("app_icon.ico", sizes=[(256, 256), (128, 128), (64, 64), (48, 48), (32, 32), (16, 16)])
+         PY
+         if [ -f "app_icon.ico" ]; then
+           ICON_ARG="--icon app_icon.ico"
+         fi
+         fi
+         if [ "${{ inputs.mode }}" = "python" ]; then
+         pyinstaller --onefile --noconsole $ICON_ARG --name "${{ inputs.app_name }}" app.py
+         else
+         pyinstaller --onefile --noconsole $ICON_ARG --add-data "index.html;." --name "${{ inputs.app_name }}" app.py
+         fi
 
       - name: Upload EXE Artifact
         uses: actions/upload-artifact@v4
