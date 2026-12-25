@@ -4,20 +4,20 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'Source type (html or python)'
+        description: Source type (html or python)
         required: true
-        default: 'html'
+        default: html
       app_name:
-        description: 'App Name'
+        description: App Name
         required: true
-        default: 'MyDesktopApp'
+        default: MyDesktopApp
       source_path:
-        description: 'Path in repo (e.g. builds/MyApp/index.html)'
+        description: Path in repo (e.g. builds/MyApp/index.html)
         required: true
       icon_path:
-        description: 'Optional icon path in repo'
+        description: Optional icon path in repo
         required: false
-        default: ''
+        default: ""
 
 jobs:
   build-exe:
@@ -29,50 +29,52 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: "3.11"
 
       - name: Install PyInstaller, PyWebView & Pillow
         run: pip install pyinstaller pywebview pillow
 
       - name: Prepare Source
         shell: bash
+        env:
+          APP_NAME: ${{ inputs.app_name }}
+          MODE: ${{ inputs.mode }}
+          SOURCE_PATH: ${{ inputs.source_path }}
         run: |
           mkdir -p src
-          if [ "${{ inputs.mode }}" = "python" ]; then
-            cp "${{ inputs.source_path }}" src/app.py
+          if [ "$MODE" = "python" ]; then
+            cp "$SOURCE_PATH" src/app.py
+            echo "0" > src/bundle_url.txt
           else
-            cp "${{ inputs.source_path }}" src/index.html
-            cat << 'EOF' > src/app.py
-          import os, sys, webview
-          base = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))
-          html_path = os.path.join(base, 'index.html')
-          with open(html_path, 'r', encoding='utf-8') as f:
-              html_content = f.read()
-          webview.create_window('${{ inputs.app_name }}', html=html_content, width=1100, height=740)
-          webview.start()
-          EOF
+            cp "$SOURCE_PATH" src/index.html
+            python -c "import os,re,json; app=os.environ.get('APP_NAME','MyDesktopApp'); html=open('src/index.html','r',encoding='utf-8',errors='ignore').read(); m=re.search(r'data-wrapper-url=[\"\']([^\"\']+)[\"\']',html); is_url=bool(m); url=m.group(1) if m else ''; code=('import webview\nif __name__==\"__main__\":\n    webview.create_window('+json.dumps(app)+',url='+json.dumps(url)+',width=1280,height=820)\n    webview.start()\n') if is_url else ('import os,sys,webview\nbase=getattr(sys,\"_MEIPASS\",os.path.dirname(os.path.abspath(__file__)))\nhtml_content=open(os.path.join(base,\"index.html\"),\"r\",encoding=\"utf-8\").read()\nwebview.create_window('+json.dumps(app)+',html=html_content,width=1280,height=820)\n    webview.start()\n'); open('src/app.py','w',encoding='utf-8').write(code); open('src/bundle_url.txt','w',encoding='utf-8').write('1' if is_url else '0')"
           fi
 
       - name: Build Windows EXE
         shell: bash
+        env:
+          APP_NAME: ${{ inputs.app_name }}
+          MODE: ${{ inputs.mode }}
+          ICON_PATH: ${{ inputs.icon_path }}
         run: |
-         cd src
-         ICON_ARG=""
-         if [ -n "${{ inputs.icon_path }}" ] && [ -f "../${{ inputs.icon_path }}" ]; then
-         python - <<'PY'
-         from PIL import Image
-         img = Image.open("../${{ inputs.icon_path }}").convert("RGBA")
-         img.save("app_icon.ico", sizes=[(256, 256), (128, 128), (64, 64), (48, 48), (32, 32), (16, 16)])
-         PY
-         if [ -f "app_icon.ico" ]; then
-           ICON_ARG="--icon app_icon.ico"
-         fi
-         fi
-         if [ "${{ inputs.mode }}" = "python" ]; then
-         pyinstaller --onefile --noconsole $ICON_ARG --name "${{ inputs.app_name }}" app.py
-         else
-         pyinstaller --onefile --noconsole $ICON_ARG --add-data "index.html;." --name "${{ inputs.app_name }}" app.py
-         fi
+          cd src
+          ICON_ARG=""
+          if [ -n "$ICON_PATH" ] && [ -f "../$ICON_PATH" ]; then
+            python -c "from PIL import Image; im=Image.open('../'+__import__('os').environ['ICON_PATH']).convert('RGBA'); im.save('app_icon.ico',sizes=[(256,256),(128,128),(64,64),(48,48),(32,32),(16,16)])"
+            if [ -f "app_icon.ico" ]; then
+              ICON_ARG="--icon app_icon.ico"
+            fi
+          fi
+          if [ "$MODE" = "python" ]; then
+            pyinstaller --onefile --noconsole $ICON_ARG --name "$APP_NAME" app.py
+          else
+            IS_URL=$(cat bundle_url.txt 2>/dev/null || echo "0")
+            if [ "$IS_URL" = "1" ]; then
+              pyinstaller --onefile --noconsole $ICON_ARG --name "$APP_NAME" app.py
+            else
+              pyinstaller --onefile --noconsole $ICON_ARG --add-data "index.html;." --name "$APP_NAME" app.py
+            fi
+          fi
 
       - name: Upload EXE Artifact
         uses: actions/upload-artifact@v4
