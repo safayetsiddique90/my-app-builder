@@ -53,20 +53,31 @@ jobs:
           PKG_ID: ${{ inputs.package_id }}
           APP_NAME: ${{ inputs.app_name }}
 
-      - name: Build Windows EXE
-        shell: bash
+      - name: Apply Custom Android Icon
         run: |
-          cd src
-          ICON_ARG=""
-          if [ -f "../${{ inputs.icon_path }}" ]; then
-            cp "../${{ inputs.icon_path }}" app_icon.png
-            ICON_ARG="--icon app_icon.png"
+          if [ -f "${{ inputs.icon_path }}" ]; then
+            python3 - <<'PY'
+          from PIL import Image
+          import os, glob
+          src = os.environ["ICON_PATH"]
+          img = Image.open(src).convert("RGBA")
+          sizes = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+          for folder, sz in sizes.items():
+              for base in glob.glob(f"web-app/android/app/src/main/{folder}"):
+                  out = img.resize((sz, sz), Image.Resampling.LANCZOS)
+                  out.save(os.path.join(base, "ic_launcher.png"))
+                  out.save(os.path.join(base, "ic_launcher_round.png"))
+                  out.save(os.path.join(base, "ic_launcher_foreground.png"))
+          PY
           fi
-          if [ "${{ inputs.mode }}" = "python" ]; then
-            pyinstaller --onefile --noconsole $ICON_ARG --name "${{ inputs.app_name }}" app.py
-          else
-            pyinstaller --onefile --noconsole $ICON_ARG --add-data "index.html;." --name "${{ inputs.app_name }}" app.py
-          fi
+        env:
+          ICON_PATH: ${{ inputs.icon_path }}
 
       - name: Build Debug APK
         working-directory: web-app/android
