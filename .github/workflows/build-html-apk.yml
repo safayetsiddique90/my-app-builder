@@ -58,12 +58,11 @@ jobs:
           APP_NAME: ${{ inputs.app_name }}
 
       - name: Apply Custom Android Icon
-        env:
-          ICON_PATH: ${{ inputs.icon_path }}
         run: |
+          ICON_PATH="${{ inputs.icon_path }}"
           if [ -n "$ICON_PATH" ] && [ -f "$ICON_PATH" ]; then
             python3 -m pip install --break-system-packages --quiet pillow
-            python3 -c "import os,glob; from PIL import Image; im=Image.open(os.environ['ICON_PATH']).convert('RGBA'); sizes={'mipmap-mdpi':48,'mipmap-hdpi':72,'mipmap-xhdpi':96,'mipmap-xxhdpi':144,'mipmap-xxxhdpi':192}; [im.resize((s,s),Image.Resampling.LANCZOS).save(os.path.join(b,n)) for k,s in sizes.items() for b in glob.glob(f'web-app/android/app/src/main/{k}') for n in ('ic_launcher.png','ic_launcher_round.png','ic_launcher_foreground.png')]"
+            python3 -c "import os,glob; from PIL import Image; p=os.environ.get('ICON_PATH',''); im=Image.open(p).convert('RGBA'); sizes={'mipmap-mdpi':48,'mipmap-hdpi':72,'mipmap-xhdpi':96,'mipmap-xxhdpi':144,'mipmap-xxxhdpi':192}; [im.resize((s,s),Image.Resampling.LANCZOS).save(os.path.join(b,n)) for k,s in sizes.items() for b in glob.glob(f'web-app/android/app/src/main/{k}') for n in ('ic_launcher.png','ic_launcher_round.png','ic_launcher_foreground.png')]"
           fi
           env:
           ICON_PATH: ${{ inputs.icon_path }}
