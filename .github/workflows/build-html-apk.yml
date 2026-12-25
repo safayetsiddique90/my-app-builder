@@ -25,13 +25,13 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
-      - name: Setup Java 17
-        uses: actions/setup-java@v4
+      - name: Setup Java 21
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
-          java-version: '17'
+          java-version: '21'
 
       - name: Prepare Web Project
         run: |
@@ -39,8 +39,14 @@ jobs:
           cp "${{ inputs.source_path }}" web-app/www/index.html
           cd web-app
           npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/android
-          npx cap init "${{ inputs.app_name }}" "${{ inputs.package_id }}" --web-dir www
+          npm install @capacitor/core@latest @capacitor/cli@latest @capacitor/android@latest
+          cat <<EOF > capacitor.config.json
+          {
+            "appId": "${{ inputs.package_id }}",
+            "appName": "${{ inputs.app_name }}",
+            "webDir": "www"
+          }
+          EOF
           npx cap add android
           npx cap sync android
 
