@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DocCare BD - ডাক্তার ও রোগী সেবা</title>
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #00897b;
+            --primary-dark: #005b4f;
+            --secondary: #ff7043;
+            --bg: #f4f7f6;
+            --card: #ffffff;
+            --text: #263238;
+            --muted: #607d8b;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Hind Siliguri', sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background: var(--bg); color: var(--text); padding-bottom: 70px; }
+        
+        /* Header */
+        header {
+            background: var(--primary); color: white; padding: 15px 16px;
+            display: flex; justify-content: space-between; align-items: center;
+            position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+        }
+        header h1 { font-size: 20px; font-weight: 700; }
+        .role-badge { background: rgba(255,255,255,0.2); padding: 4px 10px; border-radius: 20px; font-size: 12px; cursor: pointer; }
+
+        /* Container & Views */
+        .container { padding: 14px; max-width: 600px; margin: 0 auto; }
+        .view { display: none; animation: fadeIn 0.25s ease; }
+        .view.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Cards & Buttons */
+        .card { background: var(--card); border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: 0 2px 5px rgba(0,0,0,0.06); }
+        .btn {
+            background: var(--primary); color: white; border: none; padding: 10px 16px;
+            border-radius: 8px; font-size: 15px; font-weight: 600; width: 100%; cursor: pointer; margin-top: 8px;
+        }
+        .btn-secondary { background: var(--secondary); }
+        .btn-outline { background: transparent; color: var(--primary); border: 1.5px solid var(--primary); }
+        .btn-sm { padding: 6px 12px; font-size: 13px; width: auto; margin-top: 0; }
+
+        /* Inputs */
+        input, select, textarea {
+            width: 100%; padding: 10px; margin: 6px 0 12px; border: 1px solid #cfd8dc;
+            border-radius: 8px; font-size: 15px; background: #fff;
+        }
+        label { font-size: 14px; font-weight: 600; color: var(--text); }
+
+        /* Search & Filters */
+        .search-bar { display: flex; gap: 8px; margin-bottom: 12px; }
+        .search-bar input { margin: 0; }
+        .chip-scroll { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 10px; }
+        .chip {
+            background: #e0f2f1; color: var(--primary-dark); padding: 6px 14px;
+            border-radius: 20px; font-size: 13px; white-space: nowrap; cursor: pointer; font-weight: 600;
+        }
+        .chip.active { background: var(--primary); color: white; }
+
+        /* Doctor Card */
+        .doc-card { display: flex; gap: 12px; align-items: flex-start; }
+        .doc-avatar {
+            width: 60px; height: 60px; border-radius: 50%; background: #e0f2f1;
+            display: flex; align-items: center; justify-content: center; font-size: 28px; flex-shrink: 0;
+        }
+        .doc-info { flex: 1; }
+        .doc-name { font-size: 17px; font-weight: 700; color: var(--primary-dark); }
+        .doc-spec { font-size: 13px; color: var(--muted); }
+        .doc-meta { display: flex; gap: 10px; font-size: 12px; margin: 6px 0; flex-wrap: wrap; }
+        .badge { background: #fff3e0; color: #e65100; padding: 2px 8px; border-radius: 6px; font-weight: 600; }
+        .badge-green { background: #e8f5e9; color: #2e7d32; }
+
+        /* Stats Grid */
+        .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+        .stat-box { background: var(--primary); color: white; padding: 14px; border-radius: 12px; text-align: center; }
+        .stat-box.orange { background: var(--secondary); }
+        .stat-val { font-size: 22px; font-weight: 700; }
+        .stat-lbl { font-size: 12px; opacity: 0.9; }
+
+        /* Bottom Nav */
+        .bottom-nav {
+            position: fixed; bottom: 0; left: 0; right: 0; background: #ffffff;
+            display: flex; justify-content: space-around; padding: 8px 0;
+            box-shadow: 0 -2px 8px rgba(0,0,0,0.08); z-index: 100;
+        }
+        .nav-item { text-align: center; font-size: 11px; color: var(--muted); cursor: pointer; flex: 1; }
+        .nav-item.active { color: var(--primary); font-weight: 700; }
+        .nav-icon { font-size: 20px; display: block; margin-bottom: 2px; }
+
+        /* Modal */
+        .modal-bg {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: none;
+            align-items: center; justify-content: center; z-index: 200; padding: 15px;
+        }
+        .modal-bg.active { display: flex; }
+        .modal { background: white; border-radius: 14px; padding: 18px; width: 100%; max-width: 450px; max-height: 90vh; overflow-y: auto; }
+        .price-breakdown { background: #f1f8e9; padding: 10px; border-radius: 8px; margin: 10px 0; font-size: 14px; }
+        .price-row { display: flex; justify-content: space-between; margin-bottom: 4px; }
+        .price-total { border-top: 1px dashed #81c784; padding-top: 6px; font-weight: 700; color: var(--primary-dark); }
+
+        /* Toast Notification */
+        #toast {
+            position: fixed; top: 70px; left: 50%; transform: translateX(-50%);
+            background: #323232; color: white; padding: 10px 18px; border-radius: 25px;
+            font-size: 14px; z-index: 300; display: none; box-shadow: 0 3px 10px rgba(0,0,0,0.2);
+        }
+        .notif-dot { background: red; color: white; font-size: 10px; padding: 1px 5px; border-radius: 10px; margin-left: 3px; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>🩺 DocCare BD</h1>
+    <div class="role-badge" onclick="switchView('auth-view')" id="header-user">লগইন / রেজিস্ট্রেশন</div>
+</header>
+
+<div id="toast"></div>
+
+<div class="container">
+    <!-- 1. Home / Find Doctor View (Patient) -->
+    <div id="home-view" class="view active">
+        <div class="search-bar">
+            <input type="text" id="docSearch" placeholder="ডাক্তারের নাম বা বিশেষজ্ঞতা খুঁজুন..." oninput="renderDoctors()">
+        </div>
+        <div class="chip-scroll" id="specChips">
+            <div class="chip active" onclick="filterSpec('সব', this)">সব ডাক্তার</div>
+            <div class="chip" onclick="filterSpec('মেডিসিন', this)">মেডিসিন</div>
+            <div class="chip" onclick="filterSpec('শিশু রোগ', this)">শিশু রোগ</div>
+            <div class="chip" onclick="filterSpec('গাইনি ও প্রসূতি', this)">গাইনি ও প্রসূতি</div>
+            <div class="chip" onclick="filterSpec('হৃদরোগ', this)">হৃদরোগ</div>
+            <div class="chip" onclick="filterSpec('চর্ম ও যৌন', this)">চর্ম ও যৌন</div>
+        </div>
+        <div id="doctorList"></div>
+    </div>
+
+    <!-- 2. Appointments & E-Prescription View -->
+    <div id="appointments-view" class="view">
+        <h3 style="margin-bottom: 10px;">আমার অ্যাপয়েন্টমেন্ট সমূহ</h3>
+        <div id="appointmentList"></div>
+    </div>
+
+    <!-- 3. Doctor Dashboard View -->
+    <div id="doctor-view" class="view">
+        <h3 style="margin-bottom: 10px;">ডাক্তার প্যানেল ও নোটিফিকেশন</h3>
+        <div class="stats-grid">
+            <div class="stat-box">
+                <div class="stat-val" id="docTotalPatients">0</div>
+                <div class="stat-lbl">মোট রোগী/সিরিয়াল</div>
+            </div>
+            <div class="stat-box orange">
+                <div class="stat-val" id="docTotalEarnings">৳0</div>
+                <div class="stat-lbl">আপনার মোট আয়</div>
+            </div>
+        </div>
+        <h4 style="margin: 10px 0 6px;">নতুন অ্যাপয়েন্টমেন্ট রিকোয়েস্ট</h4>
+        <div id="doctorNotifList"></div>
+    </div>
+
+    <!-- 4. Admin & Commission Panel -->
+    <div id="admin-view" class="view">
+        <h3 style="margin-bottom: 10px;">অ্যাডমিন ও কমিশন ড্যাশবোর্ড</h3>
+        <div class="stats-grid">
+            <div class="stat-box orange">
+                <div class="stat-val" id="adminCommissionTotal">৳0</div>
+                <div class="stat-lbl">আপনার মোট কমিশন আয়</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-val" id="adminTotalBookings">0</div>
+                <div class="stat-lbl">মোট সম্পন্ন বুকিং</div>
+            </div>
+        </div>
+        <div class="card">
+            <label>প্রতি বুকিংয়ে আপনার প্ল্যাটফর্ম কমিশন (শতাংশ বা ফিক্সড টাকা):</label>
+            <div style="display:flex; gap:8px;">
+                <input type="number" id="commissionRateInput" value="15" style="margin:0;">
+                <button class="btn btn-sm" onclick="updateCommissionRate()">আপডেট (%)</button>
+            </div>
+            <p style="font-size:12px; color:var(--muted); margin-top:6px;">
+                * বর্তমানে প্রতিটি ডাক্তার ভিজিটের ওপর <b id="commRateText">15%</b> কমিশন আপনার অ্যাকাউন্টে যুক্ত হবে।
+            </p>
+        </div>
+        <h4>সকল লেনদেনের হিসাব</h4>
+        <div id="adminLedgerList"></div>
+    </div>
+
+    <!-- 5. Registration / Login View -->
+    <div id="auth-view" class="view">
+        <div class="card">
+            <h3 style="margin-bottom: 10px;">অ্যাকাউন্ট রেজিস্ট্রেশন</h3>
+            <label>আপনি কে?</label>
+            <select id="regRole" onchange="toggleRegFields()">
+                <option value="patient">রোগী (Patient)</option>
+                <option value="doctor">ডাক্তার (Doctor)</option>
+            </select>
+            <label>আপনার পূর্ণ নাম:</label>
+            <input type="text" id="regName" placeholder="যেমন: ডা. তানভীর আহমেদ">
+            <label>মোবাইল নম্বর:</label>
+            <input type="tel" id="regPhone" placeholder="017XXXXXXXX">
+
+            <div id="doctorOnlyFields" style="display:none;">
+                <label>বিশেষজ্ঞতা (Specialty):</label>
+                <select id="regSpec">
+                    <option value="মেডিসিন">মেডিসিন</option>
+                    <option value="শিশু রোগ">শিশু রোগ</option>
+                    <option value="গাইনি ও প্রসূতি">গাইনি ও প্রসূতি</option>
+                    <option value="হৃদরোগ">হৃদরোগ</option>
+                    <option value="চর্ম ও যৌন">চর্ম ও যৌন</option>
+                </select>
+                <label>ডিগ্রি ও পদবি:</label>
+                <input type="text" id="regDegree" placeholder="MBBS, FCPS (মেডিসিন)">
+                <label>BMDC রেজিস্ট্রেশন নম্বর:</label>
+                <input type="text" id="regBmdc" placeholder="A-12345">
+                <label>চেম্বার / হাসপাতালের ঠিকানা:</label>
+                <input type="text" id="regChamber" placeholder="ধানমন্ডি, ঢাকা">
+                <label>ভিজিট ফি (টাকায়):</label>
+                <input type="number" id="regFee" value="500">
+            </div>
+
+            <button class="btn" onclick="registerUser()">রেজিস্ট্রেশন সম্পন্ন করুন</button>
+        </div>
+    </div>
+</div>
+
+<!-- Booking Modal -->
+<div class="modal-bg" id="bookingModal">
+    <div class="modal">
+        <h3 id="modalDocName" style="color:var(--primary-dark);">ডাক্তারের নাম</h3>
+        <p id="modalDocSpec" style="font-size:13px; color:var(--muted); margin-bottom:10px;"></p>
+
+        <label>সাক্ষাতের ধরন নির্বাচন করুন:</label>
+        <select id="bookType">
+            <option value="অনলাইন (ভিডিও কল)">অনলাইন কনসালটেশন (ভিডিও কল)</option>
+            <option value="অফলাইন (চেম্বার ভিজিট)">অফলাইন চেম্বার ভিজিট</option>
+        </select>
+
+        <label>রোগীর নাম:</label>
+        <input type="text" id="bookPatientName" placeholder="রোগীর নাম লিখুন">
+        <label>সমস্যার সংক্ষিপ্ত বিবরণ:</label>
+        <textarea id="bookProblem" rows="2" placeholder="জ্বর, মাথাব্যথা ইত্যাদি..."></textarea>
+        <label>তারিখ নির্বাচন করুন:</label>
+        <input type="date" id="bookDate">
+
+        <div class="price-breakdown">
+            <div class="price-row"><span>ডাক্তারের ভিজিট ফি:</span> <span id="brkDocFee">৳0</span></div>
+            <div class="price-row"><span>প্ল্যাটফর্ম সার্ভিস/কমিশন (<span id="brkRate">15</span>%):</span> <span id="brkComm">৳0</span></div>
+            <div class="price-row price-total"><span>মোট প্রদেয় টাকা:</span> <span id="brkTotal">৳0</span></div>
+        </div>
+
+        <label>পেমেন্ট মেথড (ডেমো):</label>
+        <select id="bookPayment">
+            <option value="bKash">bKash (বিকাশ)</option>
+            <option value="Nagad">Nagad (নগদ)</option>
+            <option value="Card">Visa / Mastercard</option>
+        </select>
+
+        <div style="display:flex; gap:8px;">
+            <button class="btn btn-outline" onclick="closeModal('bookingModal')">বাতিল</button>
+            <button class="btn" onclick="confirmBooking()">পেমেন্ট ও কনফার্ম</button>
+        </div>
+    </div>
+</div>
+
+<!-- Prescription Modal (For Doctor) -->
+<div class="modal-bg" id="rxModal">
+    <div class="modal">
+        <h3>ই-প্রেসক্রিপশন লিখুন</h3>
+        <p id="rxPatientInfo" style="font-size:13px; color:var(--muted); margin-bottom:8px;"></p>
+        <label>ওষুধ ও পরামর্শ:</label>
+        <textarea id="rxText" rows="5" placeholder="1. Tab. Napa Extend (1+0+1) - 5 days&#10;2. প্রচুর পানি পান করুন..."></textarea>
+        <div style="display:flex; gap:8px;">
+            <button class="btn btn-outline" onclick="closeModal('rxModal')">বন্ধ করুন</button>
+            <button class="btn" onclick="savePrescription()">প্রেসক্রিপশন পাঠান</button>
+        </div>
+    </div>
+</div>
+
+<!-- Bottom Navigation -->
+<div class="bottom-nav">
+    <div class="nav-item active" onclick="switchView('home-view', this)">
+        <span class="nav-icon">🏠</span>হোম
+    </div>
+    <div class="nav-item" onclick="switchView('appointments-view', this)">
+        <span class="nav-icon">📅</span>সিরিয়াল
+    </div>
+    <div class="nav-item" onclick="switchView('doctor-view', this)">
+        <span class="nav-icon">👨‍⚕️</span>ডাক্তার<span id="docNotifBadge" class="notif-dot" style="display:none;">0</span>
+    </div>
+    <div class="nav-item" onclick="switchView('admin-view', this)">
+        <span class="nav-icon">💰</span>কমিশন
+    </div>
+    <div class="nav-item" onclick="switchView('auth-view', this)">
+        <span class="nav-icon">👤</span>প্রোফাইল
+    </div>
+</div>
+
+<script>
+    // Default Data (Stored in LocalStorage)
+    let commissionRate = parseFloat(localStorage.getItem('doc_comm_rate')) || 15;
+    let selectedSpec = 'সব';
+    let activeBookingDoc = null;
+    let activeRxIndex = null;
+
+    const defaultDoctors = [
+        { id: 1, name: "ডা. আরিফুল ইসলাম", spec: "মেডিসিন", degree: "MBBS, FCPS (Medicine)", bmdc: "A-45812", chamber: "ইবনে সিনা হাসপাতাল, ঢাকা", fee: 600, rating: 4.8 },
+        { id: 2, name: "ডা. ফারহানা ইয়াসমিন", spec: "গাইনি ও প্রসূতি", degree: "MBBS, MS (Gynae)", bmdc: "A-51209", chamber: "পপুলার ডায়াগনস্টিক, ধানমন্ডি", fee: 800, rating: 4.9 },
+        { id: 3, name: "ডা. মাহমুদুল হাসান", spec: "শিশু রোগ", degree: "MBBS, MD (Pediatrics)", bmdc: "A-38901", chamber: "ল্যাবএইড হাসপাতাল, সাভার", fee: 500, rating: 4.7 },
+        { id: 4, name: "ডা. কামরুল চৌধুরী", spec: "হৃদরোগ", degree: "MBBS, D-Card", bmdc: "A-29844", chamber: "ন্যাশনাল হার্ট ফাউন্ডেশন", fee: 1000, rating: 4.9 }
+    ];
+
+    let doctors = JSON.parse(localStorage.getItem('doc_list')) || defaultDoctors;
+    let appointments = JSON.parse(localStorage.getItem('doc_appointments')) || [];
+    let currentUser = JSON.parse(localStorage.getItem('doc_user')) || null;
+
+    function init() {
+        document.getElementById('bookDate').valueAsDate = new Date();
+        document.getElementById('commissionRateInput').value = commissionRate;
+        document.getElementById('commRateText').innerText = commissionRate + '%';
+        if(currentUser) {
+            document.getElementById('header-user').innerText = currentUser.name;
+            document.getElementById('bookPatientName').value = currentUser.name;
+        }
+        renderDoctors();
+        renderAppointments();
+        renderDoctorPanel();
+        renderAdminPanel();
+    }
+
+    function showToast(msg) {
+        const t = document.getElementById('toast');
+        t.innerText = msg; t.style.display = 'block';
+        setTimeout(() => t.style.display = 'none', 2800);
+    }
+
+    function switchView(viewId, navEl) {
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        document.getElementById(viewId).classList.add('active');
+        if(navEl) {
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            navEl.classList.add('active');
+        }
+    }
+
+    function toggleRegFields() {
+        const role = document.getElementById('regRole').value;
+        document.getElementById('doctorOnlyFields').style.display = role === 'doctor' ? 'block' : 'none';
+    }
+
+    function registerUser() {
+        const role = document.getElementById('regRole').value;
+        const name = document.getElementById('regName').value.trim();
+        const phone = document.getElementById('regPhone').value.trim();
+        if(!name || !phone) return showToast('দয়া করে নাম ও মোবাইল নম্বর দিন!');
+
+        if(role === 'doctor') {
+            const newDoc = {
+                id: Date.now(),
+                name: name,
+                spec: document.getElementById('regSpec').value,
+                degree: document.getElementById('regDegree').value || 'MBBS',
+                bmdc: document.getElementById('regBmdc').value || 'N/A',
+                chamber: document.getElementById('regChamber').value || 'অনলাইন চেম্বার',
+                fee: parseInt(document.getElementById('regFee').value) || 500,
+                rating: 5.0
+            };
+            doctors.unshift(newDoc);
+            localStorage.setItem('doc_list', JSON.stringify(doctors));
+            renderDoctors();
+            showToast('ডাক্তার হিসেবে সফলভাবে নিবন্ধিত হয়েছেন!');
+        } else {
+            showToast('রোগী হিসেবে নিবন্ধন সফল হয়েছে!');
+        }
+
+        currentUser = { name, phone, role };
+        localStorage.setItem('doc_user', JSON.stringify(currentUser));
+        document.getElementById('header-user').innerText = name;
+        document.getElementById('bookPatientName').value = name;
+        switchView('home-view');
+    }
+
+    function filterSpec(spec, el) {
+        selectedSpec = spec;
+        document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+        el.classList.add('active');
+        renderDoctors();
+    }
+
+    function renderDoctors() {
+        const q = document.getElementById('docSearch').value.toLowerCase();
+        const list = document.getElementById('doctorList');
+        const filtered = doctors.filter(d => 
+            (selectedSpec === 'সব' || d.spec === selectedSpec) &&
+            (d.name.toLowerCase().includes(q) || d.spec.toLowerCase().includes(q))
+        );
+
+        list.innerHTML = filtered.map(d => `
+            <div class="card doc-card">
+                <div class="doc-avatar">👨‍⚕️</div>
+                <div class="doc-info">
+                    <div class="doc-name">${d.name}</div>
+                    <div class="doc-spec">${d.degree} • ${d.spec}</div>
+                    <div style="font-size:12px; color:#555; margin-top:2px;">📍 ${d.chamber} (BMDC: ${d.bmdc})</div>
+                    <div class="doc-meta">
+                        <span class="badge">⭐ ${d.rating}</span>
+                        <span class="badge-green">ভিজিট ফি: ৳${d.fee}</span>
+                    </div>
+                    <button class="btn btn-sm" onclick="openBookingModal(${d.id})">অ্যাপয়েন্টমেন্ট নিন</button>
+                </div>
+            </div>
+        `).join('') || '<p style="text-align:center; color:#777;">কোনো ডাক্তার পাওয়া যায়নি।</p>';
+    }
+
+    function openBookingModal(docId) {
+        activeBookingDoc = doctors.find(d => d.id === docId);
+        const comm = Math.round(activeBookingDoc.fee * (commissionRate / 100));
+        const total = activeBookingDoc.fee + comm;
+
+        document.getElementById('modalDocName').innerText = activeBookingDoc.name;
+        document.getElementById('modalDocSpec').innerText = `${activeBookingDoc.degree} (${activeBookingDoc.spec})`;
+        document.getElementById('brkDocFee').innerText = `৳${activeBookingDoc.fee}`;
+        document.getElementById('brkRate').innerText = commissionRate;
+        document.getElementById('brkComm').innerText = `৳${comm}`;
+        document.getElementById('brkTotal').innerText = `৳${total}`;
+        document.getElementById('bookingModal').classList.add('active');
+    }
+
+    function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+
+    function confirmBooking() {
+        const patientName = document.getElementById('bookPatientName').value.trim();
+        const problem = document.getElementById('bookProblem').value.trim() || 'সাধারণ পরামর্শ';
+        const date = document.getElementById('bookDate').value;
+        const type = document.getElementById('bookType').value;
+        const payment = document.getElementById('bookPayment').value;
+
+        if(!patientName) return showToast('রোগীর নাম লিখুন!');
+
+        const docFee = activeBookingDoc.fee;
+        const comm = Math.round(docFee * (commissionRate / 100));
+        const total = docFee + comm;
+
+        const appt = {
+            id: Date.now(),
+            docName: activeBookingDoc.name,
+            docSpec: activeBookingDoc.spec,
+            patientName, problem, date, type, payment,
+            docFee, comm, total,
+            status: 'পেন্ডিং (নোটিফিকেশন পাঠানো হয়েছে)',
+            rx: ''
+        };
+
+        appointments.unshift(appt);
+        localStorage.setItem('doc_appointments', JSON.stringify(appointments));
+        closeModal('bookingModal');
+        renderAppointments();
+        renderDoctorPanel();
+        renderAdminPanel();
+        showToast('✅ বুকিং সফল! ডাক্তারের কাছে নোটিফিকেশন গেছে।');
+    }
+
+    function renderAppointments() {
+        const el = document.getElementById('appointmentList');
+        el.innerHTML = appointments.map(a => `
+            <div class="card">
+                <div style="display:flex; justify-content:space-between; font-weight:700;">
+                    <span>${a.docName}</span>
+                    <span style="color:var(--primary);">৳${a.total}</span>
+                </div>
+                <div style="font-size:13px; color:var(--muted);">${a.type} • তারিখ: ${a.date}</div>
+                <div style="font-size:13px; margin:4px 0;">রোগী: <b>${a.patientName}</b> | সমস্যা: ${a.problem}</div>
+                <span class="badge">${a.status}</span>
+                ${a.rx ? `<div style="background:#e8f5e9; padding:8px; border-radius:8px; margin-top:8px; font-size:13px;"><b>📝 ই-প্রেসক্রিপশন:</b><br>${a.rx.replace(/\n/g,'<br>')}</div>` : ''}
+            </div>
+        `).join('') || '<div class="card" style="text-align:center; color:#777;">এখনো কোনো অ্যাপয়েন্টমেন্ট নেওয়া হয়নি।</div>';
+    }
+
+    function renderDoctorPanel() {
+        const el = document.getElementById('doctorNotifList');
+        const pendingCount = appointments.filter(a => a.status.includes('পেন্ডিং')).length;
+        const totalDocEarn = appointments.reduce((sum, a) => sum + a.docFee, 0);
+
+        document.getElementById('docTotalPatients').innerText = appointments.length;
+        document.getElementById('docTotalEarnings').innerText = `৳${totalDocEarn}`;
+
+        const badge = document.getElementById('docNotifBadge');
+        if(pendingCount > 0) { badge.style.display = 'inline-block'; badge.innerText = pendingCount; }
+        else { badge.style.display = 'none'; }
+
+        el.innerHTML = appointments.map((a, idx) => `
+            <div class="card">
+                <div style="font-weight:700; color:var(--primary-dark);">🔔 নতুন রোগী: ${a.patientName}</div>
+                <div style="font-size:13px;">ডাক্তার: ${a.docName} | ${a.type}</div>
+                <div style="font-size:13px; margin:4px 0;">সমস্যা: ${a.problem} | আপনার ফি: <b>৳${a.docFee}</b></div>
+                <div style="display:flex; gap:8px; margin-top:8px;">
+                    ${a.status.includes('পেন্ডিং') ? `<button class="btn btn-sm" onclick="acceptAppt(${idx})">গ্রহণ করুন</button>` : ''}
+                    <button class="btn btn-sm btn-secondary" onclick="openRxModal(${idx})">প্রেসক্রিপশন দিন</button>
+                </div>
+            </div>
+        `).join('') || '<div class="card" style="text-align:center; color:#777;">কোনো নতুন নোটিফিকেশন নেই।</div>';
+    }
+
+    function acceptAppt(idx) {
+        appointments[idx].status = 'কনফার্মড';
+        localStorage.setItem('doc_appointments', JSON.stringify(appointments));
+        renderAppointments(); renderDoctorPanel();
+        showToast('অ্যাপয়েন্টমেন্ট কনফার্ম করা হয়েছে!');
+    }
+
+    function openRxModal(idx) {
+        activeRxIndex = idx;
+        const a = appointments[idx];
+        document.getElementById('rxPatientInfo').innerText = `রোগী: ${a.patientName} | সমস্যা: ${a.problem}`;
+        document.getElementById('rxText').value = a.rx || '';
+        document.getElementById('rxModal').classList.add('active');
+    }
+
+    function savePrescription() {
+        appointments[activeRxIndex].rx = document.getElementById('rxText').value;
+        appointments[activeRxIndex].status = 'সম্পন্ন (প্রেসক্রিপশন দেওয়া হয়েছে)';
+        localStorage.setItem('doc_appointments', JSON.stringify(appointments));
+        closeModal('rxModal');
+        renderAppointments(); renderDoctorPanel();
+        showToast('ই-প্রেসক্রিপশন রোগীকে পাঠানো হয়েছে!');
+    }
+
+    function updateCommissionRate() {
+        const val = parseFloat(document.getElementById('commissionRateInput').value);
+        if(isNaN(val) || val < 0) return;
+        commissionRate = val;
+        localStorage.setItem('doc_comm_rate', val);
+        document.getElementById('commRateText').innerText = val + '%';
+        showToast(`কমিশন রেট ${val}% আপডেট করা হয়েছে!`);
+    }
+
+    function renderAdminPanel() {
+        const totalComm = appointments.reduce((sum, a) => sum + a.comm, 0);
+        document.getElementById('adminCommissionTotal').innerText = `৳${totalComm}`;
+        document.getElementById('adminTotalBookings').innerText = appointments.length;
+
+        const el = document.getElementById('adminLedgerList');
+        el.innerHTML = appointments.map(a => `
+            <div class="card" style="font-size:13px;">
+                <div style="display:flex; justify-content:space-between; font-weight:700;">
+                    <span>${a.patientName} → ${a.docName}</span>
+                    <span style="color:var(--secondary);">+৳${a.comm} কমিশন</span>
+                </div>
+                <div style="color:var(--muted);">মোট পেমেন্ট: ৳${a.total} (${a.payment}) | ডাক্তারের অংশ: ৳${a.docFee}</div>
+            </div>
+        `).join('') || '<div class="card" style="text-align:center; color:#777;">এখনো কোনো লেনদেন হয়নি।</div>';
+    }
+
+    init();
+</script>
+</body>
+</html>
