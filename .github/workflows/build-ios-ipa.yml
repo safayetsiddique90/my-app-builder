@@ -1,0 +1,70 @@
+name: Build HTML or URL to iOS Project
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_name:
+        description: App Name
+        required: true
+        default: MyiOSApp
+      package_id:
+        description: Bundle ID
+        required: true
+        default: com.textileedu.myiosapp
+      source_path:
+        description: Path in repo
+        required: true
+        default: builds/MyiOSApp/index.html
+      icon_path:
+        description: Optional icon path in repo
+        required: false
+        default: ""
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Prepare Capacitor iOS Web Dir
+        env:
+          APP_NAME: ${{ inputs.app_name }}
+          PKG_ID: ${{ inputs.package_id }}
+          SOURCE_PATH: ${{ inputs.source_path }}
+        run: |
+          mkdir -p ios_web/www
+          cp "$SOURCE_PATH" ios_web/www/index.html
+          cd ios_web
+          npm init -y
+          npm install --no-audit --no-fund @capacitor/core@6 @capacitor/cli@6 @capacitor/ios@6
+          node -e "const fs=require('fs'); fs.writeFileSync('capacitor.config.json', JSON.stringify({appId: process.env.PKG_ID, appName: process.env.APP_NAME, webDir: 'www'}, null, 2));"
+          npx cap add ios
+          npx cap sync ios
+
+      - name: Apply Custom iOS Icon
+        env:
+          ICON_PATH: ${{ inputs.icon_path }}
+        run: |
+          if [ -n "$ICON_PATH" ] && [ -f "$ICON_PATH" ]; then
+            python3 -m pip install --break-system-packages --quiet pillow
+            python3 -c "import os,sys,glob; from PIL import Image; im=Image.open(sys.argv[1]).convert('RGBA'); [im.resize((1024,1024),Image.Resampling.LANCZOS).save(p) for p in glob.glob('ios_web/ios/App/App/Assets.xcassets/AppIcon.appiconset/*.png')]" "$ICON_PATH" || true
+          fi
+
+      - name: Build Unsigned iOS Archive
+        run: |
+          cd ios_web/ios/App
+          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release -sdk iphoneos -archivePath build/App.xcarchive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive || true
+
+      - name: Upload iOS Project Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.app_name }}-ios-project
+          path: |
+            ios_web/ios/App/build/App.xcarchive
+            ios_web/capacitor.config.json
