@@ -1,0 +1,138 @@
+name: Build Signed Play Store AAB
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_name:
+        description: App Name
+        required: true
+        default: MyPlayApp
+      package_id:
+        description: Application / Package ID
+        required: true
+        default: com.textileedu.playapp
+      version_code:
+        description: Version Code (integer, e.g. 1)
+        required: true
+        default: '1'
+      version_name:
+        description: Version Name (e.g. 1.0.0)
+        required: true
+        default: '1.0.0'
+      source_path:
+        description: Path in repo (e.g. builds/MyPlayApp/index.html)
+        required: true
+        default: builds/MyPlayApp/index.html
+      icon_path:
+        description: Optional icon path in repo
+        required: false
+        default: ''
+
+jobs:
+  build-aab:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Check source file
+        run: |
+          ls -la "${{ inputs.source_path }}"
+          mkdir -p web-app/www
+          cp "${{ inputs.source_path }}" web-app/www/index.html
+
+      - name: Install Capacitor & init Android
+        working-directory: web-app
+        run: |
+          npm init -y
+          npm install --no-audit --no-fund @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          node -e "const fs=require('fs'); fs.writeFileSync('capacitor.config.json', JSON.stringify({appId: process.env.PKG_ID, appName: process.env.APP_NAME, webDir: 'www'}, null, 2));"
+          npx cap add android
+          npx cap sync android
+        env:
+          PKG_ID: ${{ inputs.package_id }}
+          APP_NAME: ${{ inputs.app_name }}
+
+      - name: Apply Custom Android Icon
+        run: |
+          ICON_PATH="${{ inputs.icon_path }}"
+          if [ -n "$ICON_PATH" ] && [ -f "$ICON_PATH" ]; then
+            python3 -m pip install --break-system-packages --quiet pillow
+            rm -f web-app/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml \
+                  web-app/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+            python3 -c "import os,sys,glob; from PIL import Image; p=sys.argv[1]; im=Image.open(p).convert('RGBA'); sizes={'mipmap-mdpi':48,'mipmap-hdpi':72,'mipmap-xhdpi':96,'mipmap-xxhdpi':144,'mipmap-xxxhdpi':192}; [im.resize((s,s),Image.Resampling.LANCZOS).save(os.path.join(b,n)) for k,s in sizes.items() for b in glob.glob(f'web-app/android/app/src/main/{k}') for n in ('ic_launcher.png','ic_launcher_round.png','ic_launcher_foreground.png')]" "$ICON_PATH"
+          fi
+
+      - name: Decode Release Keystore & Configure Signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          VERSION_CODE: ${{ inputs.version_code }}
+          VERSION_NAME: ${{ inputs.version_name }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "Missing one or more required Play Store signing secrets."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > web-app/android/app/release-key.jks
+          python3 - <<'PY'
+          path = "web-app/android/app/build.gradle"
+          with open(path, "r", encoding="utf-8") as f:
+              gradle = f.read()
+
+          gradle = gradle.replace("versionCode 1", f"versionCode {__import__('os').environ['VERSION_CODE']}", 1)
+          gradle = gradle.replace('versionName "1.0"', f'versionName "{__import__("os").environ["VERSION_NAME"]}"', 1)
+
+          signing_block = """
+          android {
+              signingConfigs {
+                  release {
+                      storeFile file("release-key.jks")
+                      storePassword System.getenv("KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("KEY_ALIAS")
+                      keyPassword System.getenv("KEY_PASSWORD")
+                  }
+              }
+          """
+          if "signingConfigs {" not in gradle:
+              gradle = gradle.replace("android {\n", signing_block, 1)
+
+          if "buildTypes {" in gradle and "signingConfig signingConfigs.release" not in gradle:
+              gradle = gradle.replace(
+                  "release {\n",
+                  "release {\n                signingConfig signingConfigs.release\n",
+                  1
+              )
+
+          with open(path, "w", encoding="utf-8") as f:
+              f.write(gradle)
+          PY
+
+      - name: Build Signed Release AAB
+        working-directory: web-app/android
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew bundleRelease
+
+      - name: Upload Signed AAB Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.app_name }}-release-aab
+          path: web-app/android/app/build/outputs/bundle/release/app-release.aab
